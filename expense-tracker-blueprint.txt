@@ -1,0 +1,545 @@
+ExpenseTrack Pro
+Full-Stack Development Blueprint
+Next.js  •  Supabase  •  Vercel  •  JWT Auth
+
+Audience
+Full-Stack Developer	Version
+1.0	Stack
+Next.js 14 + Supabase	Deployment
+Vercel
+
+SECTION 1 — Project Overview & Feature Planning
+
+1. Project Overview
+ExpenseTrack Pro is a modern, full-stack personal finance web application that allows users to record, categorize, visualize, and manage their daily expenses. The application is built on a secure, scalable architecture using Next.js 14 (App Router), Supabase for authentication and database, and deployed to Vercel with JWT-secured API routes throughout.
+
+1.1 Core Functional Features
+These are the primary features users interact with:
+
+Authentication & User Management
+•	Email/password registration and login powered by Supabase Auth
+•	OAuth social login (Google, GitHub) via Supabase providers
+•	Email verification on account creation
+•	Password reset flow via magic link email
+•	Secure session management using Supabase JWT tokens in Next.js middleware
+•	User profile: display name, avatar, currency preference, timezone
+
+Expense Management (CRUD)
+•	Add new expense: amount, date, category, description, optional receipt image
+•	Edit any existing expense entry inline or via modal
+•	Delete expense with confirmation prompt
+•	Bulk delete or bulk categorize multiple entries
+•	Recurring expenses: weekly, monthly, yearly auto-entries
+•	Split expense across multiple categories (e.g., grocery receipt)
+
+Category & Tag System
+•	10 default categories: Food, Transport, Housing, Health, Entertainment, Shopping, Education, Utilities, Travel, Other
+•	User-created custom categories with icon and color selection
+•	Free-form tags on any expense for cross-category filtering
+•	Category budget limits with visual progress bars and alerts
+
+Dashboard & Analytics
+•	Monthly spending summary card with current vs. previous month delta
+•	Top spending categories: donut chart with percentages
+•	Daily/weekly spending bar chart for trend analysis
+•	Budget utilization per category with color-coded indicators
+•	Recent transactions list (last 10 entries) on dashboard home
+
+Reports & Export
+•	Filter expenses by date range, category, tags, or amount range
+•	Monthly and yearly summary reports with category breakdown
+•	Export filtered data to CSV or PDF
+•	Shareable expense summary links (read-only, time-limited)
+
+Budget Planning
+•	Set monthly budgets per category
+•	Real-time budget remaining calculations
+•	Email alert when a budget exceeds 80% and 100% threshold
+•	Annual budget overview with YTD vs. target comparison
+
+1.2 Non-Functional Features
+These features ensure quality, performance, and reliability of the application:
+
+Category	Requirement	Target / Metric
+Performance	Page load time (LCP)	< 2.5 seconds
+Performance	API response time	< 300ms (p95)
+Scalability	Supabase DB connections	Pooled via pgBouncer
+Security	All routes protected by JWT middleware	Zero unauth API access
+Security	Row Level Security on all tables	Per-user data isolation
+Availability	Vercel + Supabase SLA	99.9% uptime
+Accessibility	WCAG 2.1 AA compliance	Axe audit score > 90
+Responsiveness	Mobile-first, works on all screen sizes	320px — 4K
+SEO	Meta tags, OG images on public pages	Lighthouse > 90
+Testability	Unit + E2E test coverage	> 70% coverage
+Observability	Error tracking & logging	Sentry + Vercel logs
+
+SECTION 2 — Technical Architecture & Stack
+
+2. Technical Requirements & Recommended Stack
+
+2.1 Full Tech Stack at a Glance
+Layer	Technology
+Frontend Framework	Next.js 14 (App Router, React Server Components)
+Language	TypeScript (strict mode)
+Styling	Tailwind CSS + shadcn/ui component library
+Charts	Recharts or Chart.js for analytics visualizations
+Forms	React Hook Form + Zod for validation
+State Management	Zustand (lightweight) or React Context
+Authentication	Supabase Auth (built-in JWT, OAuth, email/password)
+Database	Supabase (PostgreSQL) with Row Level Security
+File Storage	Supabase Storage (receipt image uploads)
+API Layer	Next.js Route Handlers (/app/api/**)
+Token Handling	Supabase JWT verified in Next.js Middleware
+Email	Supabase Auth emails + Resend for custom alerts
+Deployment	Vercel (preview + production environments)
+CI/CD	GitHub Actions + Vercel Git Integration
+Error Tracking	Sentry
+Testing	Vitest (unit) + Playwright (E2E)
+
+2.2 Folder Structure (Next.js 14 App Router)
+
+my-expense-tracker/
+  ├── app/
+  │   ├── (auth)/            ← Auth route group (no layout)
+  │   │   ├── login/page.tsx
+  │   │   ├── register/page.tsx
+  │   │   └── reset-password/page.tsx
+  │   ├── (dashboard)/       ← Protected route group
+  │   │   ├── layout.tsx         ← Sidebar + Navbar
+  │   │   ├── page.tsx           ← Dashboard home
+  │   │   ├── expenses/page.tsx
+  │   │   ├── budgets/page.tsx
+  │   │   ├── reports/page.tsx
+  │   │   └── settings/page.tsx
+  │   ├── api/
+  │   │   ├── expenses/route.ts  ← GET, POST
+  │   │   ├── expenses/[id]/route.ts ← PUT, DELETE
+  │   │   ├── budgets/route.ts
+  │   │   └── reports/route.ts
+  │   └── layout.tsx             ← Root layout
+  ├── components/
+  │   ├── ui/                ← shadcn/ui primitives
+  │   ├── expenses/          ← Expense-specific components
+  │   ├── charts/            ← Analytics charts
+  │   └── layout/            ← Sidebar, Navbar, etc.
+  ├── lib/
+  │   ├── supabase/
+  │   │   ├── client.ts          ← Browser Supabase client
+  │   │   ├── server.ts          ← Server Supabase client
+  │   │   └── middleware.ts      ← JWT validation helper
+  │   ├── validations/       ← Zod schemas
+  │   └── utils.ts
+  ├── middleware.ts          ← Route protection (JWT check)
+  ├── types/                 ← Global TypeScript types
+  ├── .env.local             ← Supabase keys (NEVER commit)
+  └── next.config.ts
+
+SECTION 3 — Supabase Project Setup & Database Schema
+
+3. Setting Up Your Supabase Project
+
+Step 1 — Create a New Supabase Project
+1.	Go to https://supabase.com and sign in (or create a free account)
+2.	Click 'New Project' from your organization dashboard
+3.	Fill in: Project Name (e.g., expense-tracker-prod), strong Database Password (save this securely!), Region (choose closest to your users — e.g., US East)
+4.	Click 'Create new project' and wait ~2 minutes for provisioning
+5.	Once ready, navigate to Settings > API in your project dashboard
+6.	Copy and save: Project URL, anon/public API key, service_role secret key
+
+Important
+Never expose your service_role key on the client side. It bypasses Row Level Security and gives full database access. Only use it in server-side code.
+
+Step 2 — Configure Authentication Providers
+Email/Password (enabled by default)
+•	Go to Authentication > Providers > Email
+•	Enable 'Confirm email' for verification on signup
+•	Set custom email templates under Authentication > Email Templates
+
+OAuth — Google Provider
+7.	Go to Google Cloud Console > APIs & Services > Credentials
+8.	Create OAuth 2.0 Client ID (Web Application type)
+9.	Add Authorized redirect URI: https://<your-project-ref>.supabase.co/auth/v1/callback
+10.	Copy Client ID and Client Secret
+11.	In Supabase: Authentication > Providers > Google — paste credentials and enable
+
+Step 3 — Database Schema (Run in SQL Editor)
+Go to SQL Editor in your Supabase dashboard and run the following schema:
+
+-- Enable UUID extension
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+ 
+-- Profiles table (extends Supabase auth.users)
+CREATE TABLE public.profiles (
+  id           UUID REFERENCES auth.users(id) ON DELETE CASCADE PRIMARY KEY,
+  full_name    TEXT,
+  avatar_url   TEXT,
+  currency     TEXT DEFAULT 'USD',
+  timezone     TEXT DEFAULT 'UTC',
+  created_at   TIMESTAMPTZ DEFAULT NOW()
+);
+ 
+-- Categories table
+CREATE TABLE public.categories (
+  id           UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+  user_id      UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
+  name         TEXT NOT NULL,
+  icon         TEXT DEFAULT 'tag',
+  color        TEXT DEFAULT '#6366F1',
+  is_default   BOOLEAN DEFAULT FALSE,
+  created_at   TIMESTAMPTZ DEFAULT NOW()
+);
+ 
+-- Expenses table
+CREATE TABLE public.expenses (
+  id           UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+  user_id      UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
+  category_id  UUID REFERENCES public.categories(id) ON DELETE SET NULL,
+  amount       NUMERIC(12, 2) NOT NULL CHECK (amount > 0),
+  description  TEXT NOT NULL,
+  date         DATE NOT NULL,
+  tags         TEXT[] DEFAULT '{}',
+  receipt_url  TEXT,
+  is_recurring BOOLEAN DEFAULT FALSE,
+  recur_freq   TEXT CHECK (recur_freq IN ('weekly','monthly','yearly')),
+  created_at   TIMESTAMPTZ DEFAULT NOW(),
+  updated_at   TIMESTAMPTZ DEFAULT NOW()
+);
+ 
+-- Budgets table
+CREATE TABLE public.budgets (
+  id           UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+  user_id      UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
+  category_id  UUID REFERENCES public.categories(id) ON DELETE CASCADE NOT NULL,
+  amount       NUMERIC(12, 2) NOT NULL CHECK (amount > 0),
+  month        INTEGER NOT NULL CHECK (month BETWEEN 1 AND 12),
+  year         INTEGER NOT NULL,
+  created_at   TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE (user_id, category_id, month, year)
+);
+ 
+-- Indexes for performance
+CREATE INDEX idx_expenses_user_date ON public.expenses(user_id, date DESC);
+CREATE INDEX idx_expenses_category   ON public.expenses(category_id);
+CREATE INDEX idx_budgets_user_month  ON public.budgets(user_id, year, month);
+
+Step 4 — Row Level Security (RLS) Policies
+RLS ensures every user can only read and write their own data. Run this in the SQL Editor after creating tables:
+
+-- Enable RLS on all tables
+ALTER TABLE public.profiles  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.categories ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.expenses   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.budgets    ENABLE ROW LEVEL SECURITY;
+ 
+-- PROFILES policies
+CREATE POLICY "Users view own profile"
+  ON profiles FOR SELECT USING (auth.uid() = id);
+CREATE POLICY "Users update own profile"
+  ON profiles FOR UPDATE USING (auth.uid() = id);
+ 
+-- CATEGORIES policies
+CREATE POLICY "Users manage own categories"
+  ON categories FOR ALL USING (auth.uid() = user_id);
+ 
+-- EXPENSES policies
+CREATE POLICY "Users manage own expenses"
+  ON expenses FOR ALL USING (auth.uid() = user_id);
+ 
+-- BUDGETS policies
+CREATE POLICY "Users manage own budgets"
+  ON budgets FOR ALL USING (auth.uid() = user_id);
+ 
+-- Auto-create profile on user signup
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER AS $$
+BEGIN
+  INSERT INTO public.profiles (id, full_name, avatar_url)
+  VALUES (NEW.id, NEW.raw_user_meta_data->>'full_name',
+                 NEW.raw_user_meta_data->>'avatar_url');
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+ 
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+
+SECTION 4 — Authentication, JWT & Route Security
+
+4. Next.js Authentication with Supabase & JWT
+
+4.1 Install Required Packages
+npm install @supabase/supabase-js @supabase/ssr
+npm install @supabase/auth-helpers-nextjs  # optional helper
+
+4.2 Environment Variables (.env.local)
+NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key_here
+SUPABASE_SERVICE_ROLE_KEY=your_service_role_key_here  # server only
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+
+4.3 Supabase Client Setup
+Browser Client — lib/supabase/client.ts
+import { createBrowserClient } from '@supabase/ssr';
+ 
+export function createClient() {
+  return createBrowserClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  );
+}
+
+Server Client — lib/supabase/server.ts
+import { createServerClient } from '@supabase/ssr';
+import { cookies } from 'next/headers';
+ 
+export async function createClient() {
+  const cookieStore = await cookies();
+  return createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll() { return cookieStore.getAll(); },
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(({ name, value, options }) =>
+            cookieStore.set(name, value, options));
+        }
+      }
+    }
+  );
+}
+
+4.4 JWT-Protected Middleware — middleware.ts
+This is the cornerstone of your app's security. Every request passes through this middleware which validates the Supabase JWT and redirects unauthenticated users:
+
+import { createServerClient } from '@supabase/ssr';
+import { NextResponse, type NextRequest } from 'next/server';
+ 
+const PUBLIC_ROUTES = ['/', '/login', '/register', '/reset-password'];
+ 
+export async function middleware(request: NextRequest) {
+  let supabaseResponse = NextResponse.next({ request });
+ 
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll() { return request.cookies.getAll(); },
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(({ name, value, options }) => {
+            request.cookies.set(name, value);
+            supabaseResponse.cookies.set(name, value, options);
+          });
+        }
+      }
+    }
+  );
+ 
+  // IMPORTANT: Refreshes expired JWT tokens automatically
+  const { data: { user } } = await supabase.auth.getUser();
+ 
+  const { pathname } = request.nextUrl;
+  const isPublicRoute = PUBLIC_ROUTES.includes(pathname);
+ 
+  // Redirect unauthenticated users away from protected routes
+  if (!user && !isPublicRoute) {
+    const url = request.nextUrl.clone();
+    url.pathname = '/login';
+    url.searchParams.set('redirectTo', pathname);
+    return NextResponse.redirect(url);
+  }
+ 
+  // Redirect authenticated users away from auth pages
+  if (user && isPublicRoute && pathname !== '/') {
+    return NextResponse.redirect(new URL('/dashboard', request.url));
+  }
+ 
+  return supabaseResponse;
+}
+ 
+export const config = {
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\.svg).*)']
+};
+
+4.5 Protecting API Route Handlers
+Every API route must independently verify the JWT. Never rely solely on middleware for API security:
+
+// app/api/expenses/route.ts
+import { createClient } from '@/lib/supabase/server';
+import { NextResponse } from 'next/server';
+ 
+export async function GET() {
+  const supabase = await createClient();
+ 
+  // Verify JWT — getUser() validates token with Supabase server
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error || !user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+ 
+  // RLS automatically filters to this user's data only
+  const { data: expenses, error: dbError } = await supabase
+    .from('expenses')
+    .select('*, categories(name, color, icon)')
+    .order('date', { ascending: false });
+ 
+  if (dbError) {
+    return NextResponse.json({ error: dbError.message }, { status: 500 });
+  }
+ 
+  return NextResponse.json({ expenses });
+}
+
+4.6 How JWT Flows in This Architecture
+Step 1	User logs in via Supabase Auth (email/password or OAuth)
+Step 2	Supabase issues a JWT access token (1hr expiry) + refresh token, stored in httpOnly cookies via @supabase/ssr
+Step 3	On every request, Next.js Middleware calls supabase.auth.getUser() which verifies the JWT and auto-refreshes if expired
+Step 4	API routes call getUser() independently to verify identity. Supabase RLS then enforces that queries only return that user's rows
+Step 5	On logout, supabase.auth.signOut() clears cookies. The JWT becomes invalid immediately (Supabase invalidates the session)
+
+SECTION 5 — Security Best Practices
+
+5. Security Best Practices
+
+5.1 Security Checklist
+Done	Security Measure	Layer
+✓	JWT verified on every request via middleware	Next.js Middleware
+✓	JWT verified independently in every API route	API Layer
+✓	Row Level Security enabled on all Supabase tables	Database
+✓	NEXT_PUBLIC vars contain only non-secret keys	Environment
+✓	service_role key never exposed to client code	Environment
+✓	.env.local in .gitignore (never committed)	Git
+✓	Zod input validation on all API POST/PUT bodies	API Layer
+✓	Parameterized queries via Supabase client (no raw SQL)	Database
+✓	CORS restricted in next.config.ts	Network
+✓	Content Security Policy headers via next.config.ts	Network
+✓	Rate limiting on auth routes (Supabase built-in)	Auth
+✓	Secure, httpOnly cookies for session storage	Auth
+✓	File upload type/size validation before Supabase Storage	API Layer
+✓	Sentry for error monitoring (no PII in logs)	Observability
+
+5.2 Securing Next.js HTTP Headers
+Add security headers in next.config.ts:
+
+// next.config.ts
+const securityHeaders = [
+  { key: 'X-DNS-Prefetch-Control', value: 'on' },
+  { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+  { key: 'Content-Security-Policy',
+    value: `default-src 'self'; script-src 'self' 'unsafe-eval';
+            connect-src 'self' https://*.supabase.co;` }
+];
+ 
+export default { async headers() {
+  return [{ source: '/(.*)', headers: securityHeaders }];
+}};
+
+SECTION 6 — Vercel Deployment
+
+6. Deploying to Vercel
+
+Step 1 — Push Code to GitHub
+12.	Create a new GitHub repository (e.g., expense-tracker)
+13.	Initialize git in your project: git init && git add . && git commit -m 'Initial commit'
+14.	Add remote and push: git remote add origin <repo-url> && git push -u origin main
+
+Step 2 — Connect Vercel to GitHub
+15.	Go to https://vercel.com and sign in (or create a free account)
+16.	Click 'Add New > Project'
+17.	Select 'Import Git Repository' and authorize GitHub access
+18.	Find and select your expense-tracker repository
+19.	Vercel auto-detects Next.js — no build configuration needed
+
+Step 3 — Configure Environment Variables in Vercel
+Before deploying, add all your environment variables:
+20.	In the Vercel project settings, navigate to Settings > Environment Variables
+21.	Add each variable from your .env.local file — set them for Production, Preview, and Development environments
+22.	Critical variables to add: NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, NEXT_PUBLIC_APP_URL (set to your Vercel production URL)
+
+Step 4 — Configure Supabase Auth Redirect URLs
+After getting your Vercel production URL, update Supabase to allow redirects:
+23.	In Supabase: Authentication > URL Configuration
+24.	Set Site URL to: https://your-app.vercel.app
+25.	Add to Redirect URLs: https://your-app.vercel.app/**, https://your-app.vercel.app/auth/callback
+26.	Also add preview URLs pattern: https://*-yourteam.vercel.app/**
+
+Step 5 — Add Auth Callback Route
+Create app/auth/callback/route.ts to handle OAuth and magic link redirects:
+
+// app/auth/callback/route.ts
+import { createClient } from '@/lib/supabase/server';
+import { NextResponse } from 'next/server';
+ 
+export async function GET(request: Request) {
+  const { searchParams, origin } = new URL(request.url);
+  const code = searchParams.get('code');
+  const next = searchParams.get('next') ?? '/dashboard';
+ 
+  if (code) {
+    const supabase = await createClient();
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    if (!error) {
+      return NextResponse.redirect(`${origin}${next}`);
+    }
+  }
+ 
+  return NextResponse.redirect(`${origin}/login?error=auth_failed`);
+}
+
+Step 6 — Deploy & Verify
+27.	Click 'Deploy' in Vercel — your first deployment runs automatically
+28.	Monitor the build logs for any errors
+29.	Once deployed, visit your production URL and test: login, add expense, view dashboard
+30.	Check Vercel Functions logs for any runtime errors
+31.	Every subsequent git push to main auto-deploys via Vercel's Git integration
+32.	Pull requests get automatic Preview Deployments with unique URLs for testing
+
+6.1 Vercel Environment Strategy
+Environment	Branch	Supabase Project
+Production	main	expense-tracker-prod (paid plan recommended)
+Preview / Staging	develop, PRs	expense-tracker-staging (free tier)
+Local Development	feature/* branches	expense-tracker-dev or local Docker
+
+SECTION 7 — Development Roadmap
+
+7. Suggested Development Roadmap
+
+Phase	Tasks	Timeline
+Phase 1 — Foundation	Next.js project setup, Supabase project + schema, Auth flow (login/register/logout), JWT middleware, Vercel initial deploy	Week 1
+Phase 2 — Core CRUD	Expense add/edit/delete, Category management, Dashboard layout + sidebar, Basic expense list with filters	Week 2
+Phase 3 — Analytics	Charts (donut, bar), Monthly summary cards, Budget setting per category, Budget progress indicators	Week 3
+Phase 4 — Advanced	Reports + CSV export, Receipt image uploads, Recurring expenses, Email budget alerts via Resend	Week 4
+Phase 5 — Polish	Mobile responsiveness, Dark mode, Accessibility audit, Performance optimization, E2E tests (Playwright)	Week 5
+Phase 6 — Launch	Sentry error tracking, Custom domain on Vercel, Final security audit, Production monitoring setup	Week 6
+
+Quick Reference — Key Commands
+
+# Bootstrap the project
+npx create-next-app@latest expense-tracker --typescript --tailwind --app
+cd expense-tracker
+ 
+# Install all key dependencies
+npm install @supabase/supabase-js @supabase/ssr
+npm install react-hook-form zod @hookform/resolvers
+npm install recharts lucide-react
+npm install @sentry/nextjs
+npx shadcn@latest init
+ 
+# Run locally
+npm run dev
+ 
+# Run tests
+npm run test          # Vitest unit tests
+npm run test:e2e      # Playwright E2E
+ 
+# Deploy (auto on git push, or manual)
+vercel --prod
+
+You're ready to build!
+This blueprint gives you everything you need: a secure auth system, a production-ready database schema, JWT-protected routes, and a streamlined deployment pipeline. Start with Phase 1 and build incrementally. Each section of this document maps directly to a phase of development.
+

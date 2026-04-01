@@ -1,0 +1,42 @@
+{
+  "extends": ["stylelint-config-standard"],
+  "rules": {
+    "at-rule-no-unknown": [
+      true,
+      {
+        "ignoreAtRules": [
+          "tailwind",
+          "apply",
+          "responsive",
+          "screen",
+          "layer",
+          "import",
+          "font-face",
+          "supports",
+          "property",
+          "value",
+          "document",
+          "namespace",
+          "keyframes",
+          "media"
+        ]
+      }
+    ],
+    "declaration-block-trailing-semicolon": "always",
+    "declaration-property-value-no-unknown": null,
+    "media-query-no-invalid": null,
+    "no-descending-specificity": null,
+    "selector-pseudo-element-no-unknown": [
+      true,
+      {
+        "ignorePseudoElements": ["v-deep", "v-slot"]
+      }
+    ],
+    "selector-type-no-unknown": [
+      true,
+      {
+        "ignoreTypes": ["my-element"]
+      }
+    ]
+  }
+}
